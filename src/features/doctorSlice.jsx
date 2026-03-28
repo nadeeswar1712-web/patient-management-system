@@ -1,21 +1,43 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axiosInstance from "../api/axiosInstance";
 
-// USED FOR:
-// - Storing the list of doctors
-// - Both AddAppointmentForm (dropdown) and
-//   DoctorOverview (cards) read from this same list
+export const fetchDoctors = createAsyncThunk(
+  "doctors/fetchDoctors",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.get("/doctors/");
+      // Django DRF pagination response structure: { count, next, previous, results: [] }
+      // Alternatively, if pagination is disabled, response.data is an array
+      return response.data.results || response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch doctors");
+    }
+  }
+);
 
 const doctorSlice = createSlice({
   name: "doctors",
   initialState: {
-    doctors: [
-      { id: 1, name: "Dr. Smith",  specialty: "Cardiology"  },
-      { id: 2, name: "Dr. Patel",  specialty: "Neurology"   },
-      { id: 3, name: "Dr. Lee",    specialty: "Orthopedics" },
-      { id: 4, name: "Dr. Rivera", specialty: "Dermatology" },
-    ],
+    doctors: [],
+    status: "idle",
+    error: null,
   },
-  reducers: {}, 
+  reducers: {},
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchDoctors.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(fetchDoctors.fulfilled, (state, action) => {
+        state.status = "succeeded";
+        state.doctors = action.payload;
+      })
+      .addCase(fetchDoctors.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload;
+      });
+  },
 });
 
 export default doctorSlice.reducer;

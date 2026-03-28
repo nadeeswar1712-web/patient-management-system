@@ -1,15 +1,17 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axiosInstance from "../api/axiosInstance";
 
-export const fetchUsers = createAsyncThunk("users/fetchUsers", async () => {
-  const res = await fetch("https://dummyjson.com/users?limit=100");
-  const data = await res.json();
-  return data.users;
-});
-
-// USED FOR:
-// - Fetching 100 users from dummyjson API (createAsyncThunk)
-// - Storing the fetched list globally
-// - Storing which user was "selected" to pre-fill the appointment form
+export const fetchPatients = createAsyncThunk(
+  "users/fetchPatients",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.get("/patients/");
+      return response.data.results || response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch patients");
+    }
+  }
+);
 
 const usersSlice = createSlice({
   name: "users",
@@ -29,21 +31,20 @@ const usersSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchUsers.pending, (state) => {
+      .addCase(fetchPatients.pending, (state) => {
         state.status = "loading";
         state.error = null;
       })
-      .addCase(fetchUsers.fulfilled, (state, action) => {
+      .addCase(fetchPatients.fulfilled, (state, action) => {
         state.status = "succeeded";
         state.list = action.payload;
       })
-      .addCase(fetchUsers.rejected, (state, action) => {
+      .addCase(fetchPatients.rejected, (state, action) => {
         state.status = "failed";
-        state.error = action.error.message;
+        state.error = action.payload;
       });
   },
 });
 
 export const { setSelectedUser, clearSelectedUser } = usersSlice.actions;
 export default usersSlice.reducer;
-

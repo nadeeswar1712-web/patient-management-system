@@ -1,61 +1,95 @@
-import React from "react";
-import { useSelector } from "react-redux";
-import { Statistic, Card as AntCard } from "antd";
-import { CalendarOutlined } from "@ant-design/icons";
+import React, { useMemo } from "react";
+import { useSelector }     from "react-redux";
+import { Statistic }       from "antd";
+import {
+  MedicineBoxOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  CheckCircleOutlined,
+  HeartOutlined,
+} from "@ant-design/icons";
+import { decryptAppointment } from "../utils/encryption";
 import {
   Section, SectionTitle,
   DoctorCard, AvatarCircle, Info, DocName, Specialty, ApptCount,
 } from "./DoctorOverview.styles";
 
 const DoctorOverview = () => {
-  const doctors      = useSelector((s) => s.doctors.doctors);
-  const appointments = useSelector((s) => s.appointments.appointments);
+  const doctors      = useSelector((s) => s.doctors.doctors || []);
+  const appointments = useSelector((s) => s.appointments.appointments || []);
 
-  const countByStatus = (name, status) =>
-    appointments.filter(
-      (a) => a.doctorName === name && a.status === status
+  const countByStatus = (docId, status) =>
+    (appointments || []).filter(
+      (a) => a.doctor?.id === docId && a.status === status
     ).length;
 
-  const upcomingCount = (name) =>
-    appointments.filter(
+  const upcomingCount = (docId) =>
+    (appointments || []).filter(
       (a) =>
-        a.doctorName === name &&
-        (a.status === "Pending" || a.status === "Confirmed")
+        a.doctor?.id === docId &&
+        (a.status === "pending" || a.status === "confirmed")
     ).length;
 
   return (
     <Section>
-      <SectionTitle>👨‍⚕️ Doctor Overview</SectionTitle>
+      <SectionTitle>
+        <MedicineBoxOutlined style={{ color: "#1565c0", marginRight: 8 }} />
+        Doctor Overview
+      </SectionTitle>
 
       <div className="row g-3">
         {doctors.map((doc, i) => (
           <div className="col-12 col-sm-6 col-xl-3" key={doc.id}>
             <DoctorCard $index={i}>
               <AvatarCircle $index={i}>
-                {doc.name.split(" ").pop()[0]}
+                {(doc.user?.last_name || "D")[0]}
               </AvatarCircle>
               <Info>
-                <DocName>{doc.name}</DocName>
-                <Specialty>{doc.specialty}</Specialty>
+                <DocName>
+                  <MedicineBoxOutlined style={{ marginRight: 6 }} />
+                  Dr. {doc.user?.first_name} {doc.user?.last_name}
+                </DocName>
+                <Specialty>
+                  <HeartOutlined style={{ marginRight: 4 }} />
+                  {doc.specialty}
+                </Specialty>
                 <ApptCount>
-                  <CalendarOutlined />
-                  <strong>{upcomingCount(doc.name)}</strong>
-                  &nbsp;upcoming
+                  <CalendarOutlined style={{ marginRight: 4 }} />
+                  <strong>{upcomingCount(doc.id)}</strong>&nbsp;upcoming
                 </ApptCount>
 
-                {/* Mini stats using Ant Design Statistic */}
                 <div className="d-flex gap-3 mt-2">
+                  {/* ── Fix: styles.content instead of valueStyle ── */}
                   <Statistic
-                    title="Pending"
-                    value={countByStatus(doc.name, "Pending")}
-                    valueStyle={{ color: "#e65100", fontSize: 16 }}
+                    title={
+                      <span style={{ fontSize: 11 }}>
+                        <ClockCircleOutlined
+                          style={{ color: "#e65100", marginRight: 4 }}
+                        />
+                        Pending
+                      </span>
+                    }
+                    value={countByStatus(doc.id, "pending")}
+                    styles={{
+                      content: { color: "#e65100", fontSize: 16 },
+                    }}
                   />
                   <Statistic
-                    title="Done"
-                    value={countByStatus(doc.name, "Completed")}
-                    valueStyle={{ color: "#1565c0", fontSize: 16 }}
+                    title={
+                      <span style={{ fontSize: 11 }}>
+                        <CheckCircleOutlined
+                          style={{ color: "#1565c0", marginRight: 4 }}
+                        />
+                        Done
+                      </span>
+                    }
+                    value={countByStatus(doc.id, "completed")}
+                    styles={{
+                      content: { color: "#1565c0", fontSize: 16 },
+                    }}
                   />
                 </div>
+
               </Info>
             </DoctorCard>
           </div>

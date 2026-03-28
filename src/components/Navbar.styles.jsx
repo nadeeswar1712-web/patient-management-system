@@ -28,13 +28,13 @@ export const LogoGroup = styled.div`
 export const LogoIcon = styled.div`
   width: 38px;
   height: 38px;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255,255,255,0.15);
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255,255,255,0.2);
 `;
 
 export const LogoText = styled.span`
@@ -53,14 +53,14 @@ export const NavRight = styled.div`
 
 export const NavTag = styled.span`
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255,255,255,0.65);
   font-style: italic;
   @media (max-width: 600px) { display: none; }
 `;
 
 export const NavBadge = styled.div`
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
   border-radius: 20px;
   padding: 4px 14px;
   font-size: 12px;

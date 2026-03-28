@@ -2,25 +2,38 @@ import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { addAppointment } from "../features/appointmentsSlice";
 import { clearSelectedUser } from "../features/usersSlice";
-import { Form, Input, Select, DatePicker, TimePicker, Alert, message } from "antd";
+import { fetchDoctors } from "../features/doctorSlice";
+import { Form, Input, Select, DatePicker, TimePicker, message } from "antd";
 import {
-  UserOutlined, MedicineBoxOutlined,
-  CalendarOutlined, ClockCircleOutlined,
+  UserOutlined,
+  MedicineBoxOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
   CheckCircleOutlined,
+  CloseOutlined,
+  PlusOutlined,
+  SafetyOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import { Card, CardTitle, PrefilledBanner, SubmitBtn } from "./AddAppointmentForm.styles";
+import {
+  Card, CardTitle, PrefilledBanner, SubmitBtn,
+} from "./AddAppointmentForm.styles";
 
 const { Option } = Select;
 
 const AddAppointmentForm = () => {
-  const dispatch = useDispatch();
-  const [form]   = Form.useForm();
-
+  const dispatch     = useDispatch();
+  const [form]       = Form.useForm();
   const doctors      = useSelector((s) => s.doctors.doctors);
+  const status       = useSelector((s) => s.doctors.status);
   const selectedUser = useSelector((s) => s.users.selectedUser);
 
-  // Pre-fill when user selected from directory
+  useEffect(() => {
+    if (status === "idle") {
+      dispatch(fetchDoctors());
+    }
+  }, [dispatch, status]);
+
   useEffect(() => {
     if (selectedUser) {
       form.setFieldsValue({
@@ -29,25 +42,16 @@ const AddAppointmentForm = () => {
     }
   }, [selectedUser, form]);
 
-  // ── Date/time validation helpers ──────────────────────────────────────────
+  const disabledDate = (current) =>
+    current && current < dayjs().startOf("day");
 
-  // Disable all calendar dates before today
-  const disabledDate = (current) => {
-    return current && current < dayjs().startOf("day");
-  };
-
-  // Disable past times when the selected date is TODAY
   const disabledTime = () => {
     const selectedDate = form.getFieldValue("date");
-    const isToday =
-      selectedDate && dayjs(selectedDate).isSame(dayjs(), "day");
-
+    const isToday = selectedDate && dayjs(selectedDate).isSame(dayjs(), "day");
     if (!isToday) return {};
-
-    const now        = dayjs();
+    const now = dayjs();
     const currentHour   = now.hour();
     const currentMinute = now.minute();
-
     return {
       disabledHours: () =>
         Array.from({ length: 24 }, (_, i) => i).filter((h) => h < currentHour),
@@ -62,7 +66,6 @@ const AddAppointmentForm = () => {
     };
   };
 
-  // When date changes, clear time if it's now invalid
   const handleDateChange = (date) => {
     const timeVal = form.getFieldValue("time");
     if (date && timeVal) {
@@ -74,32 +77,27 @@ const AddAppointmentForm = () => {
     }
   };
 
-  // ── Submit ────────────────────────────────────────────────────────────────
   const handleFinish = (values) => {
     const dateStr = dayjs(values.date).format("YYYY-MM-DD");
     const timeStr = dayjs(values.time).format("HH:mm");
-
-    // Final safety check: combined datetime must be in future
     const combined = dayjs(`${dateStr} ${timeStr}`, "YYYY-MM-DD HH:mm");
+
     if (combined.isBefore(dayjs())) {
-      message.error("❌ Cannot book an appointment in the past!");
+      message.error("Cannot book an appointment in the past!");
       return;
     }
 
-    dispatch(
-      addAppointment({
-        id:          Date.now(),  //doubt: is this a good way to generate unique ids for appointments ?
-        patientName: values.patientName,
-        doctorName:  values.doctorName,
-        date:        dateStr,
-        time:        timeStr,
-        status:      values.status,
-      })
-    );
+    dispatch(addAppointment({
+      patient_id:  values.patientId,
+      doctor_id:   values.doctorId,
+      date:        dateStr,
+      time:        timeStr,
+      status:      values.status.toLowerCase(),
+    }));
 
     form.resetFields();
     dispatch(clearSelectedUser());
-    message.success("✅ Appointment scheduled successfully!");
+    message.success("Appointment scheduled successfully!");
   };
 
   const handleClearUser = () => {
@@ -109,56 +107,41 @@ const AddAppointmentForm = () => {
 
   return (
     <Card id="appointment-form">
-      <CardTitle>➕ Schedule New Appointment</CardTitle>
+      <CardTitle>
+        <PlusOutlined style={{ color: "#1565c0", marginRight: 10 }} />
+        Schedule New Appointment
+      </CardTitle>
 
       {selectedUser && (
         <PrefilledBanner>
           <span>
-            ✅ Pre-filled from directory:{" "}
-            <strong>
-              {selectedUser.firstName} {selectedUser.lastName}
-            </strong>
+            <SafetyOutlined style={{ marginRight: 6, color: "#2e7d32" }} />
+            Pre-filled from directory:{" "}
+            <strong>{selectedUser.firstName} {selectedUser.lastName}</strong>
           </span>
-          <button
-            onClick={handleClearUser}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              color: "#c0392b",
-              fontSize: 18,
-              lineHeight: 1,
-            }}
-            title="Clear"
-          >
-            ✕
+          <button onClick={handleClearUser} style={{
+            background: "none", border: "none",
+            cursor: "pointer", color: "#c0392b", fontSize: 16,
+          }}>
+            <CloseOutlined />
           </button>
         </PrefilledBanner>
       )}
 
-      <Form
-        form={form}
-        layout="vertical"
-        onFinish={handleFinish}
-        initialValues={{ status: "Pending" }}
-      >
+      <Form form={form} layout="vertical" onFinish={handleFinish} initialValues={{ status: "Pending" }}>
         <div className="row g-3">
 
-          {/* Patient Name */}
+          {/* Patient ID */}
           <div className="col-12 col-md-6 col-lg-4">
             <Form.Item
-              label="Patient Name"
-              name="patientName"
-              rules={[{ required: true, message: "Patient name is required" }]}
+              label="Patient ID"
+              name="patientId"
+              rules={[{ required: true, message: "Patient ID is required" }]}
             >
               <Input
-                prefix={<UserOutlined />}
-                placeholder="e.g. Jane Doe"
-                readOnly={!!selectedUser}
-                style={{
-                  borderRadius: 10,
-                  background: selectedUser ? "#f0f7ff" : undefined,
-                }}
+                type="number"
+                prefix={<UserOutlined style={{ color: "#1565c0" }} />}
+                placeholder="e.g. 1"
               />
             </Form.Item>
           </div>
@@ -167,17 +150,18 @@ const AddAppointmentForm = () => {
           <div className="col-12 col-md-6 col-lg-4">
             <Form.Item
               label="Doctor"
-              name="doctorName"
+              name="doctorId"
               rules={[{ required: true, message: "Please select a doctor" }]}
             >
               <Select
                 placeholder="— Select Doctor —"
-                suffixIcon={<MedicineBoxOutlined />}
+                suffixIcon={<MedicineBoxOutlined style={{ color: "#1565c0" }} />}
                 style={{ borderRadius: 10 }}
               >
                 {doctors.map((d) => (
-                  <Option key={d.id} value={d.name}>
-                    {d.name} · {d.specialty}
+                  <Option key={d.id} value={d.id}>
+                    <MedicineBoxOutlined style={{ color: "#1565c0", marginRight: 6 }} />
+                    {d.user?.first_name} {d.user?.last_name} · {d.specialty}
                   </Option>
                 ))}
               </Select>
@@ -195,7 +179,7 @@ const AddAppointmentForm = () => {
                 style={{ width: "100%", borderRadius: 10 }}
                 disabledDate={disabledDate}
                 onChange={handleDateChange}
-                suffixIcon={<CalendarOutlined />}
+                suffixIcon={<CalendarOutlined style={{ color: "#1565c0" }} />}
                 format="YYYY-MM-DD"
               />
             </Form.Item>
@@ -213,7 +197,7 @@ const AddAppointmentForm = () => {
                 disabledTime={disabledTime}
                 format="HH:mm"
                 minuteStep={5}
-                suffixIcon={<ClockCircleOutlined />}
+                suffixIcon={<ClockCircleOutlined style={{ color: "#1565c0" }} />}
                 hideDisabledOptions
               />
             </Form.Item>
@@ -223,9 +207,18 @@ const AddAppointmentForm = () => {
           <div className="col-12 col-md-6 col-lg-4">
             <Form.Item label="Status" name="status">
               <Select style={{ borderRadius: 10 }}>
-                <Option value="Pending">🟡 Pending</Option>
-                <Option value="Confirmed">🟢 Confirmed</Option>
-                <Option value="Completed">🔵 Completed</Option>
+                <Option value="Pending">
+                  <ClockCircleOutlined style={{ color: "#e65100", marginRight: 6 }} />
+                  Pending
+                </Option>
+                <Option value="Confirmed">
+                  <CheckCircleOutlined style={{ color: "#2e7d32", marginRight: 6 }} />
+                  Confirmed
+                </Option>
+                <Option value="Completed">
+                  <CheckCircleOutlined style={{ color: "#0d47a1", marginRight: 6 }} />
+                  Completed
+                </Option>
               </Select>
             </Form.Item>
           </div>
@@ -234,7 +227,8 @@ const AddAppointmentForm = () => {
           <div className="col-12 col-md-6 col-lg-4 d-flex align-items-end">
             <Form.Item style={{ marginBottom: 0, width: "100%" }}>
               <SubmitBtn type="submit" style={{ width: "100%" }}>
-                <CheckCircleOutlined /> &nbsp;Add Appointment
+                <CheckCircleOutlined style={{ marginRight: 8 }} />
+                Add Appointment
               </SubmitBtn>
             </Form.Item>
           </div>
